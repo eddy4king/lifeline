@@ -1,0 +1,254 @@
+/* Motion + stage visuals for the right-rail "stage" UI (components/stage/).
+   Co-located with the SVG markup so the whole motion module lives together. */
+
+.stage {
+  background: linear-gradient(180deg, #ffffff, #eef3fa);
+  border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+  height: 440px; overflow: hidden; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  box-shadow: 0 6px 22px rgba(20, 40, 80, .07);
+}
+.stage-title { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.stage-caption { font-size: 12px; color: var(--muted); text-align: center; }
+.stage svg { width: 200px; height: 200px; }
+
+
+/* ======================================================================
+   AMBULANCE — idle standby escalating into a launch sequence on `.go`.
+   ====================================================================== */
+
+.amb-track { width: 100%; height: 210px; position: relative; overflow: hidden; }
+
+/* FIX: `.stage svg { width:200px; height:200px }` has specificity (1,1) —
+   one class + one type. A bare `.ambulance` or `.road` rule is only (1,0),
+   so it LOSES to `.stage svg` regardless of source order, silently forcing
+   both back to 200x200 square. Scoping through `.amb-track` bumps these to
+   (2,0), which beats (1,1) on the first (class-count) comparison. */
+.amb-track .ambulance { position: absolute; left: 8px; bottom: 8px; width: 200px; height: 120px; overflow: visible; }
+.amb-track .road { position: absolute; left: 0; bottom: 4px; width: 100%; height: 16px; overflow: visible; }
+
+.road-marks { animation: road-idle 3s linear infinite; }
+@keyframes road-idle { from { transform: translateX(0); } to { transform: translateX(-48px); } }
+.amb-track:has(.ambulance.go) .road-marks { animation: road-fast .35s linear infinite; }
+@keyframes road-fast { from { transform: translateX(0); } to { transform: translateX(-48px); } }
+
+.ambulance .siren { animation: siren .7s steps(1) infinite; }
+@keyframes siren { 0%, 49% { fill: #ff3b3b; } 50%, 100% { fill: #3b6bff; } }
+
+.siren-beam { transform-box: fill-box; transform-origin: top center; animation: beam-idle 2.2s ease-in-out infinite; }
+@keyframes beam-idle { 0%, 100% { opacity: 0; transform: rotate(-8deg) scaleY(.4); } 50% { opacity: .25; transform: rotate(8deg) scaleY(1); } }
+.ambulance.go .siren-beam { animation: beam-fast .5s ease-in-out infinite; }
+@keyframes beam-fast { 0%, 100% { opacity: .15; transform: rotate(-14deg) scaleY(.6); } 50% { opacity: .6; transform: rotate(14deg) scaleY(1.3); } }
+
+.chassis { transform-box: fill-box; transform-origin: bottom center; animation: idle-bob 1.8s ease-in-out infinite; }
+/* Idle suspension bob now leans in real perspective (rotateX) instead of a
+   flat vertical slide — genuine 3D compositor transform, no new asset. */
+@keyframes idle-bob {
+  0%, 100% { transform: perspective(520px) translateY(0) rotateX(0deg); }
+  50%      { transform: perspective(520px) translateY(-1.5px) rotateX(1.6deg); }
+}
+.ambulance.go .chassis { animation: none; }
+
+.wheel .spokes { transform-box: fill-box; transform-origin: center; animation: wheel-idle 6s linear infinite; }
+@keyframes wheel-idle { to { transform: rotate(360deg); } }
+.ambulance.go .spokes { animation: wheel-fast .18s linear infinite; }
+@keyframes wheel-fast { to { transform: rotate(360deg); } }
+
+.speed-lines { opacity: 0; }
+.exhaust circle { fill: #cbd5e1; opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+.ambulance.go { animation: depart 1.6s cubic-bezier(.45, .05, .2, 1) forwards; }
+/* Launch now foreshortens with rotateY so the van "leans" into the camera as
+   it accelerates, instead of a flat horizontal slide. Perspective is baked
+   per-element so it renders identically in Tauri's webview. */
+@keyframes depart {
+  0%   { transform: perspective(600px) translateX(0) rotateY(0deg) scaleX(1); }
+  8%   { transform: perspective(600px) translateX(-4px) rotateY(0deg) scaleX(1.04) scaleY(.97); }
+  18%  { transform: perspective(600px) translateX(6px) rotateY(-7deg) scaleX(.94) scaleY(1.03); }
+  30%  { transform: perspective(600px) translateX(40px) rotateY(7deg) scaleX(1); }
+  100% { transform: perspective(600px) translateX(380px) rotateY(0deg) scaleX(1); }
+}
+.ambulance.go .speed-lines { animation: streak 1.6s ease-out forwards; }
+@keyframes streak {
+  0%   { opacity: 0; transform: translateX(0); }
+  15%  { opacity: 0; }
+  25%  { opacity: .8; transform: translateX(-10px); }
+  70%  { opacity: .5; transform: translateX(-60px); }
+  100% { opacity: 0; transform: translateX(-90px); }
+}
+.ambulance.go .exhaust circle { animation: puff 1.6s ease-out forwards; }
+.ambulance.go .exhaust circle:nth-child(2) { animation-delay: .12s; }
+.ambulance.go .exhaust circle:nth-child(3) { animation-delay: .24s; }
+@keyframes puff {
+  0%   { opacity: 0; transform: translateY(0) scale(.4); }
+  20%  { opacity: .6; }
+  100% { opacity: 0; transform: translateY(-18px) scale(1.8); }
+}
+
+
+/* ======================================================================
+   BLOOD BANK
+   ====================================================================== */
+
+.bank { width: 200px; height: 200px; overflow: visible; }
+
+.bank .led { animation: led-pulse 2.4s ease-in-out infinite; }
+@keyframes led-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+.bank .temp { animation: lcd-flicker 4s steps(1) infinite; }
+@keyframes lcd-flicker { 0%, 96% { opacity: 1; } 97% { opacity: .7; } 98% { opacity: 1; } }
+
+.bank .scan { animation: sweep 5s ease-in-out infinite; }
+@keyframes sweep {
+  0%   { opacity: 0; transform: translateY(0); }
+  5%   { opacity: .35; }
+  45%  { opacity: .35; transform: translateY(130px); }
+  55%  { opacity: 0; transform: translateY(140px); }
+  100% { opacity: 0; transform: translateY(0); }
+}
+
+.bank .bag.sway { transform-box: fill-box; transform-origin: bottom center; animation: sway 3.4s ease-in-out infinite; }
+/* Bags now sway AND breathe forward in Z so the shelf reads as dimensional. */
+@keyframes sway {
+  0%, 100% { transform: perspective(500px) rotate(0deg) translateZ(0); }
+  50%      { transform: perspective(500px) rotate(1.4deg) translateZ(9px); }
+}
+
+.bank .bag-fill.full { animation: liquid-shift 3.4s ease-in-out infinite; }
+@keyframes liquid-shift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+
+.bank .low-stock .bag-shell { animation: low-alert 1.6s ease-in-out infinite; }
+@keyframes low-alert { 0%, 100% { stroke: #f0a0a0; stroke-width: 1; } 50% { stroke: #d7263d; stroke-width: 2.5; } }
+.bank .low-stock .bag-fill.low { animation: low-fill-wobble 1.6s ease-in-out infinite; }
+@keyframes low-fill-wobble { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+
+.bank .bag.restock { animation: restock-in 5s ease-out infinite; }
+@keyframes restock-in {
+  0%   { transform: translateY(40px); opacity: 0; }
+  8%   { transform: translateY(40px); opacity: 0; }
+  20%  { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+
+/* ======================================================================
+   DONOR — IV pole + hanging blood bag filling, donor arm, vitals ECG, heart.
+   ====================================================================== */
+
+.donate { width: 200px; height: 200px; overflow: visible; }
+
+/* blood bag fills as the donor gives (rises from the bottom of the pouch) */
+.donate .bag-fill { transform-box: fill-box; transform-origin: bottom; animation: bag-fill 3s ease-in-out infinite alternate; }
+@keyframes bag-fill { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+/* droplets travelling down the tubing */
+.donate .drop { transform-box: fill-box; transform-origin: center; opacity: 0; }
+.donate .drop.d1 { animation: drip 1.8s linear infinite; }
+.donate .drop.d2 { animation: drip 1.8s linear infinite; animation-delay: .9s; }
+@keyframes drip {
+  0%   { transform: translateY(-4px); opacity: 0; }
+  15%  { opacity: 1; }
+  80%  { transform: translateY(16px); opacity: 1; }
+  100% { transform: translateY(16px); opacity: 0; }
+}
+
+.donate .heart { transform-box: fill-box; transform-origin: center; animation: beat 1s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+.donate .heart-glow { transform-box: fill-box; transform-origin: center; animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { stroke-width: 0; opacity: 0; } 50% { stroke-width: 5; opacity: .45; } }
+
+/* ECG trace draws across the vitals monitor */
+.donate .ecg-line { stroke-dasharray: 200; stroke-dashoffset: 200; animation: ecg-draw 1.4s linear infinite; }
+@keyframes ecg-draw { 0% { stroke-dashoffset: 200; } 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -16; } }
+
+
+/* ======================================================================
+   HEALTH ID
+   ====================================================================== */
+
+.health { width: 200px; height: 200px; overflow: visible; }
+
+.card-shadow { animation: shadow-pulse 3s ease-in-out infinite; }
+@keyframes shadow-pulse { 0%, 100% { transform: scale(1); opacity: .15; } 50% { transform: scale(.82); opacity: .08; } }
+
+.card-float { transform-box: fill-box; transform-origin: center; animation: float 3s ease-in-out infinite; }
+/* Card floats with a real perspective tilt + forward Z so it feels like a
+   physical card turning in space, not a flat 2D bob. */
+@keyframes float {
+  0%, 100% { transform: perspective(700px) translateY(0) rotateY(-7deg) rotateX(2deg) translateZ(0); }
+  50%      { transform: perspective(700px) translateY(-6px) rotateY(7deg) rotateX(-2deg) translateZ(22px); }
+}
+
+.card-sheen { transform-box: fill-box; animation: sheen-sweep 4.2s ease-in-out infinite; }
+@keyframes sheen-sweep {
+  0%, 60%, 100% { opacity: 0; transform: translateX(-40px); }
+  75%           { opacity: 1; transform: translateX(40px); }
+}
+
+.header-icon { transform-box: fill-box; transform-origin: center; animation: icon-pulse 2s ease-in-out infinite; }
+@keyframes icon-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+.avatar { animation: avatar-breathe 3s ease-in-out infinite; }
+@keyframes avatar-breathe { 0%, 100% { opacity: .9; } 50% { opacity: 1; } }
+
+.rows .row { opacity: .3; animation: row-reveal 2.4s ease-in-out infinite; }
+.rows .row:nth-child(1) { animation-delay: 0s; }
+.rows .row:nth-child(2) { animation-delay: .12s; }
+.rows .row:nth-child(3) { animation-delay: .24s; }
+.rows .row:nth-child(4) { animation-delay: .36s; }
+.rows .row:nth-child(5) { animation-delay: .48s; }
+@keyframes row-reveal { 0%, 100% { opacity: .3; } 15%, 40% { opacity: 1; } }
+
+.qr { animation: qr-flicker 2.4s ease-in-out infinite; }
+@keyframes qr-flicker { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+
+/* FIX — scan/stamp sync: both now share ONE 3s period starting at the same
+   t=0, instead of two independently-timed 2.4s loops that could drift.
+   0%→70%   sweep travels top to bottom
+   70%→80%  sweep fades out (a "read complete" pause, previously missing)
+   80%→100% pause window — this is where the stamp gets to appear, hold,
+            and fade, guaranteed to land after the sweep finishes and
+            before the next sweep starts (since both restart at 0% together) */
+.health .scan {
+  transform-box: fill-box;
+  animation: scan 3s linear infinite;
+}
+@keyframes scan {
+  0%   { transform: translateY(0);    opacity: .2; }
+  8%   { opacity: .7; }
+  70%  { transform: translateY(132px); opacity: .7; }
+  80%  { transform: translateY(132px); opacity: 0; }
+  100% { transform: translateY(0);    opacity: 0; }
+}
+
+.verified-stamp {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stamp-cycle 3s ease-in-out infinite; /* same 3s period, same start — no delay math needed */
+}
+@keyframes stamp-cycle {
+  0%, 78%  { transform: scale(0);    opacity: 0; }
+  85%      { transform: scale(1.15); opacity: 1; }
+  92%      { transform: scale(1);    opacity: 1; }
+  98%      { opacity: 1; }
+  100%     { transform: scale(0);    opacity: 0; }
+}
+
+
+/* ======================================================================
+   REDUCED-MOTION — ambient looping motion falls back to a single subtle
+   static state, never "play at normal speed regardless". We keep a static
+   3D pose (so the scene still reads as dimensional) but kill all animation,
+   and show the verified stamp in its resolved state.
+   ====================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .stage * { animation: none !important; }
+
+  .ambulance .chassis { transform: perspective(520px) rotateX(0deg) !important; }
+  .health .card-float { transform: perspective(700px) rotateY(-4deg) rotateX(2deg) translateZ(12px) !important; }
+  .bank .bag.sway     { transform: perspective(500px) translateZ(6px) !important; }
+
+  /* scan beam rests mid-card at low opacity; verified stamp shown resolved */
+  .health .scan        { transform: translateY(60px) !important; opacity: .25 !important; }
+  .verified-stamp      { transform: scale(1) !important; opacity: 1 !important; }
+}

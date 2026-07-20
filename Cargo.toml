@@ -1,0 +1,34 @@
+[package]
+name = "lifeline"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+lifeline-types = { path = "shared-types" }
+actix-web = "4"
+actix-files = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+redis = "0.25"
+tokio = { version = "1", features = ["sync", "rt", "macros"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], optional = true }
+sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "chrono", "uuid", "json", "migrate"], optional = true }
+anyhow = { version = "1", optional = true }
+dotenvy = "0.15"
+
+[features]
+default = []
+postgres = ["sqlx", "anyhow"]
+# Real per-region providers (SMS/USSD/push + Google Maps). Off by default so the
+# demo runs with zero config; enable + set env keys to use live providers.
+providers = ["reqwest"]
+
+[workspace]
+members = ["shared-types"]
+exclude = ["src-tauri", "frontend"]
+
+[dev-dependencies]
+proptest = "1"
+actix-http = "3"

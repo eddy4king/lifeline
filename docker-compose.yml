@@ -1,0 +1,27 @@
+# PostGIS for LifeLine Track B (local dev / demo).
+# Brings up a Postgres 15 + PostGIS 3.4 instance with the schema applied
+# automatically at app startup (sqlx::migrate!, see src/store_pg.rs).
+#
+#   docker compose up -d postgis
+#   DATABASE_URL=postgres://postgres:postgres@localhost:5432/lifeline \
+#     cargo run --features postgres
+#
+# The app degrades to the in-memory store if it can't connect, so this is optional.
+services:
+  postgis:
+    image: postgis/postgis:15-3.4
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: lifeline
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lifeline"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - lifeline-pg-data:/var/lib/postgresql/data
+
+volumes:
+  lifeline-pg-data:

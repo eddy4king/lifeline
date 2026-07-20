@@ -1,0 +1,18 @@
+[package]
+name = "lifeline-types"
+version = "0.1.0"
+edition = "2021"
+description = "Shared LifeLine data model (client <-> server). Single source of truth so the model can't drift between the actix backend, the Tauri client, and the WASM frontend."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[features]
+# Enables a wasm-safe randomness source for `uuid` (v4) when this crate is
+# compiled to wasm32 (e.g. by the Leptos frontend). No effect on native builds.
+wasm = ["uuid/js"]
+
+[dev-dependencies]
+proptest = "1"
