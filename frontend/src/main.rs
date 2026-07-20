@@ -2,6 +2,7 @@ mod api;
 mod app;
 mod components;
 mod dom;
+mod geo;
 mod map;
 mod pages;
 mod session;

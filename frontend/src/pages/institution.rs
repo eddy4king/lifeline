@@ -5,6 +5,7 @@ use wasm_bindgen_futures::spawn_local;
 use crate::api::{api_get_json, api_post_json};
 use crate::components::login::LoginBar;
 use crate::dom::{alert, input_val, select_val, set_input_val};
+use crate::geo::{LiveBadge, LiveLocation};
 use serde_json::json;
 
 #[component]
@@ -24,10 +25,29 @@ pub fn InstitutionPage(active: RwSignal<String>, inst_html: RwSignal<String>) ->
         spawn_local(verify_donor());
     };
 
+    // Live location: keep the claimed bank's coordinates in sync with the device.
+    let loc = LiveLocation::new();
+    let started = std::rc::Rc::new(std::cell::Cell::new(false));
+    Effect::new(move |_| {
+        if active.get() == "institution" && !started.get() {
+            started.set(true);
+            loc.start();
+        }
+    });
+    Effect::new(move |_| {
+        if let Some((lat, lng)) = loc.pos.get() {
+            set_input_val("in_lat", &format!("{:.4}", lat));
+            set_input_val("in_lng", &format!("{:.4}", lng));
+        }
+    });
+    let enable_loc = move |_| loc.start();
+
     view! {
         <section id="institution" class=class>
             <h1>"Blood bank / hospital portal"</h1>
             <LoginBar id_prefix="lg_inst" default_role="institution"/>
+            <LiveBadge loc=loc/>
+            <button class="big" on:click=enable_loc>"Enable live location"</button>
             <form class="card" on:submit=submit_inst>
                 <label>"Name"<input id="in_name" placeholder="LUTH Blood Bank"/></label>
                 <label>"License no."<input id="in_license"/></label>

@@ -4,7 +4,8 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{api_get_json, api_post_json};
 use crate::dom::{input_val, select_val};
-use crate::map::plot_request;
+use crate::geo::{LiveBadge, LiveLocation};
+use crate::map::{plot_live, plot_request};
 use crate::ui::{badge, fmt};
 use serde_json::json;
 
@@ -17,9 +18,13 @@ pub fn EmergencyPage(
 ) -> impl IntoView {
     let class = move || if active.get() == "emergency" { "screen active" } else { "screen" };
 
+    // Request coordinates, defaulting to central Lagos until a live fix arrives.
+    let req_lat = RwSignal::new(6.5244);
+    let req_lng = RwSignal::new(3.3792);
+
     let submit = move |ev: SubmitEvent| {
         ev.prevent_default();
-        spawn_local(submit_emergency(emergency_html, last_request_id, ambulance_sent));
+        spawn_local(submit_emergency(emergency_html, last_request_id, ambulance_sent, req_lat, req_lng));
     };
     let check_live = move |_| {
         let id = last_request_id.get();
@@ -28,10 +33,31 @@ pub fn EmergencyPage(
         }
     };
 
+    // Live location: the receiver's position drives the request coordinates
+    // and the "you are here" marker on the map.
+    let loc = LiveLocation::new();
+    let started = std::rc::Rc::new(std::cell::Cell::new(false));
+    Effect::new(move |_| {
+        if active.get() == "emergency" && !started.get() {
+            started.set(true);
+            loc.start();
+        }
+    });
+    Effect::new(move |_| {
+        if let Some((lat, lng)) = loc.pos.get() {
+            req_lat.set(lat);
+            req_lng.set(lng);
+            plot_live(lat, lng);
+        }
+    });
+    let enable_loc = move |_| loc.start();
+
     view! {
         <section id="emergency" class=class>
             <h1 class="alert">"Request urgent blood"</h1>
             <p class="sub">"No account needed. 3 taps, under 30 seconds."</p>
+            <LiveBadge loc=loc/>
+            <button class="big" on:click=enable_loc>"Enable live location"</button>
             <form class="card" on:submit=submit>
                 <label>"Phone"<input id="em_phone" placeholder="+23480..."/></label>
                 <label>"Blood type"
@@ -60,14 +86,18 @@ pub async fn submit_emergency(
     html: RwSignal<String>,
     last: RwSignal<String>,
     sent: RwSignal<bool>,
+    req_lat: RwSignal<f64>,
+    req_lng: RwSignal<f64>,
 ) {
+    let lat = req_lat.get();
+    let lng = req_lng.get();
     let body = json!({
         "requester_phone": input_val("em_phone"),
         "blood_type": select_val("em_blood"),
         "units": input_val("em_units").parse::<u32>().unwrap_or(2),
         "hospital": input_val("em_hospital"),
-        "lat": 6.5244,
-        "lng": 3.3792,
+        "lat": lat,
+        "lng": lng,
         "urgency": select_val("em_urgency"),
     })
     .to_string();
@@ -75,7 +105,7 @@ pub async fn submit_emergency(
         let rid = v["request_id"].as_str().unwrap_or("").to_string();
         last.set(rid.clone());
         sent.set(true);
-        plot_request(6.5244, 3.3792, &select_val("em_blood"), &input_val("em_hospital"));
+        plot_request(lat, lng, &select_val("em_blood"), &input_val("em_hospital"));
         let notified = v["notified"].as_u64().unwrap_or(0);
         let expanded = v["geofence_expanded"].as_bool().unwrap_or(false);
         let warn = if expanded {
